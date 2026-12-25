@@ -1,0 +1,78 @@
+name: Update AIOStreams
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Pin to a specific version (leave empty for the newest complete desktop release)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Save old state
+        run: |
+          echo "OLD_VERSION=$(jq -r .version pkgs/aiostreams/version.json)" >> "$GITHUB_ENV"
+          echo "OLD_SHA=$(sha256sum pkgs/aiostreams/version.json | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Run update script
+        env:
+          AIOSTREAMS_VERSION: ${{ inputs.version }}
+        run: |
+          if [[ -n "$AIOSTREAMS_VERSION" ]]; then
+            ./scripts/update.sh "$AIOSTREAMS_VERSION"
+          else
+            ./scripts/update.sh
+          fi
+
+      - name: Save new state
+        run: |
+          echo "NEW_VERSION=$(jq -r .version pkgs/aiostreams/version.json)" >> "$GITHUB_ENV"
+          echo "NEW_SHA=$(sha256sum pkgs/aiostreams/version.json | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Build and verify
+        if: env.OLD_SHA != env.NEW_SHA
+        run: |
+          nix build .#aiostreams
+          DESKTOP=./result/share/applications/aiostreams.desktop
+          test -f "$DESKTOP" || { echo "::error::$DESKTOP missing"; exit 1; }
+          grep -q '^Exec=aiostreams %u$' "$DESKTOP"
+          ICON=./result/share/icons/hicolor/512x512/apps/io.github.viren070.aiostreams.png
+          test -f "$ICON" || { echo "::error::$ICON missing"; exit 1; }
+          # The package's store path carries the pinned version.
+          readlink ./result | grep -qF "aiostreams-$NEW_VERSION"
+
+      - name: Commit and push
+        if: env.OLD_SHA != env.NEW_SHA
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "$NEW_VERSION" != "$OLD_VERSION" ]]; then
+            MESSAGE="aiostreams: $OLD_VERSION → $NEW_VERSION"
+          else
+            MESSAGE="aiostreams: refresh $NEW_VERSION AppImage digests"
+          fi
+          git add pkgs/aiostreams/version.json
+          git commit -m "$MESSAGE"
+          git push
