@@ -13,11 +13,6 @@ because WebKit's sandbox builds a minimal rootfs that never sees NixOS's paths
 `$APPIMAGE` set, the app reports itself "not properly installed" and turns its
 Velopack self-updater off — the Nix package is the only update path.
 
-Currently only `x86_64-linux` is provided: the pinned `desktop-v0.33.0` release
-ships only the x64 AppImage (upstream's arm64 build failed on a transient 503
-while fetching libmpv). The flake grows `aarch64-linux` automatically once the
-updater records that release's arm64 digest, or a later release ships both.
-
 ## Usage
 
 ### Flake input
@@ -77,9 +72,8 @@ Upstream attaches the Linux AppImages to `desktop-v*` releases and GitHub
 records each asset's SHA-256 in the release API. The updater walks the releases
 newest-first, pins the newest release carrying **both** AppImages (a release's
 assets can lag its tag while its build is still running), and never moves to an
-older release than the current pin. When a pinned release later gains the
-arm64 AppImage it was missing, the next run refreshes the digest set without a
-version bump.
+older release than the current pin. If a pinned release later gains an asset it
+was missing, the next run refreshes the digest set without a version bump.
 
 ## Automatic updates
 

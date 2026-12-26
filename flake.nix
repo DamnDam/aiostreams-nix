@@ -13,9 +13,7 @@
     let
       versionData = builtins.fromJSON (builtins.readFile ./pkgs/aiostreams/version.json);
       # The flake covers exactly the systems the updater has pinned AppImage
-      # hashes for. Upstream publishes x86_64 and aarch64 Linux AppImages, but
-      # the desktop-v0.33.0 release's arm64 build failed, so only x86_64 is
-      # pinned; the updater adds aarch64 once a complete release is out.
+      # hashes for.
       supportedSystems = builtins.attrNames versionData.hashes;
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
     in

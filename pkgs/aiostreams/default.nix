@@ -21,7 +21,7 @@ let
 
   hash =
     versionData.hashes.${stdenv.hostPlatform.system}
-      or (throw "No hash for system: ${stdenv.hostPlatform.system}; ${asset} is not pinned yet");
+      or (throw "No pinned AppImage hash for system: ${stdenv.hostPlatform.system} (${asset})");
 
   version = versionData.version;
 
