@@ -24,16 +24,25 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
       - name: Check flake
-        run: nix flake check
+        run: nix flake check --all-systems
 
   build:
-    name: Build AIOStreams
+    name: Build AIOStreams (${{ matrix.system }})
     needs: check
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # GitHub hosts free arm64 runners for public repositories.
+          - system: x86_64-linux
+            runs-on: ubuntu-24.04
+          - system: aarch64-linux
+            runs-on: ubuntu-24.04-arm
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
       - name: Build AIOStreams
-        run: nix build .#aiostreams
+        run: nix build .#packages.${{ matrix.system }}.aiostreams
